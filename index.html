@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siembra — Calculadora de compra de semillas</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#18382a;background:#f1f5ed}*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:40px 20px}header{margin-bottom:28px}.tag{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#537748}h1{font-size:clamp(28px,5vw,44px);margin:10px 0}header p{max-width:650px;color:#526459;line-height:1.6}.layout{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}.card{background:white;border:1px solid #dce5d7;border-radius:20px;padding:26px;box-shadow:0 8px 30px #234b2510}h2{font-size:20px;margin:0 0 20px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}label{display:block;font-size:14px;font-weight:650}input{width:100%;padding:12px;border:1px solid #a7b9a2;border-radius:9px;margin-top:7px;font:inherit;color:#18382a}input:focus{outline:3px solid #b9d89e;outline-offset:2px}button{font:inherit;border-radius:10px;padding:12px 16px;cursor:pointer;font-weight:650;border:1px solid #c4d1be;background:white;color:#244731}button[type=submit]{background:#2b623b;color:white;border-color:#2b623b}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.note{font-size:13px;color:#5a6b5b;line-height:1.6}.error{color:#973122;background:#fff0eb;padding:12px;border-radius:8px}.hero{background:#edf5e5;border-radius:14px;padding:20px;margin-bottom:18px}.big{font-size:42px;font-weight:750;margin:5px 0}.rows{margin:0}.rows div{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid #e7ece3}.rows dd{margin:0;font-weight:700;text-align:right}.placeholder{padding:35px 0;line-height:1.7;color:#60705e}[hidden]{display:none!important}footer{margin-top:24px;color:#60705e;font-size:13px;line-height:1.6}@media(max-width:700px){.layout{grid-template-columns:1fr}main{padding-top:24px}.card{padding:20px}}@media(max-width:400px){.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="tag">Planifica tu siembra</span><h1>Compra las semillas que necesitas</h1><p>Calcula cuántos paquetes completos comprar y cuánto gastar para sembrar tu terreno.</p></header>
+<div class="layout">
+<section class="card" aria-labelledby="datos"><h2 id="datos">Datos de tu siembra</h2>
+<form id="form" novalidate>
+<div class="fields">
+<label for="area">Área aprovechable (m²)<input id="area" type="number" min="0.01" step="any" placeholder="100" required></label>
+<label for="filas">Distancia entre filas (cm)<input id="filas" type="number" min="0.01" step="any" placeholder="100" required></label>
+<label for="plantas">Distancia entre plantas (cm)<input id="plantas" type="number" min="0.01" step="any" placeholder="50" required></label>
+<label for="semillas">Semillas por punto<input id="semillas" type="number" min="1" step="1" placeholder="2" required></label>
+<label for="paquete">Semillas por paquete<input id="paquete" type="number" min="1" step="1" placeholder="150" required></label>
+<label for="precio">Precio por paquete (USD)<input id="precio" type="number" min="0" step="0.01" placeholder="3.00" required></label>
+</div>
+<p id="error" class="error" role="alert" hidden></p>
+<div class="actions"><button type="submit">Calcular compra</button><button type="button" id="example">Cargar ejemplo</button><button type="reset">Limpiar</button></div>
+<p class="note">Usa el espacio disponible para sembrar, descontando caminos y bordes. Introduce las distancias que hayas elegido para tu cultivo.</p>
+</form></section>
+<section class="card" aria-labelledby="resultado"><h2 id="resultado">Tu compra estimada</h2>
+<div aria-live="polite" aria-atomic="true"><p id="empty" class="placeholder">Completa los datos y pulsa <strong>Calcular compra</strong> para conocer los paquetes y el presupuesto.</p>
+<div id="result" hidden><div class="hero">Paquetes que debes comprar<div class="big" id="packs"></div><span id="cost"></span></div>
+<dl class="rows"><div><dt>Puntos de siembra estimados</dt><dd id="points"></dd></div><div><dt>Semillas necesarias</dt><dd id="needed"></dd></div><div><dt>Semillas compradas</dt><dd id="bought"></dd></div><div><dt>Semillas sobrantes</dt><dd id="left"></dd></div></dl>
+<p class="note">Los paquetes se redondean hacia arriba para cubrir la cantidad calculada.</p></div></div>
+</section></div>
+<footer><strong>Cómo se calcula:</strong> área ÷ (distancia entre filas × distancia entre plantas), convirtiendo centímetros a metros. Se redondean los puntos hacia abajo y se multiplican por las semillas por punto.<br>Es una estimación de distribución uniforme: la forma del terreno puede cambiar la cantidad real. No incluye pérdidas por germinación. Usa precios y datos ficticios para tus pruebas.</footer>
+</main>
+<script>
+'use strict';
+const ids=['area','filas','plantas','semillas','paquete','precio'];
+const form=document.getElementById('form');
+const error=document.getElementById('error');
+const result=document.getElementById('result');
+const empty=document.getElementById('empty');
+const number=new Intl.NumberFormat('es-EC');
+const money=new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
+function clearResult(){result.hidden=true;empty.hidden=false;error.hidden=true;}
+function calculate(v){
+ const raw=v.area/(v.filas/100*(v.plantas/100));
+ const points=Math.floor(raw+Number.EPSILON*Math.max(1,raw)*4);
+ const needed=points*v.semillas;
+ const packs=Math.ceil(needed/v.paquete);
+ const bought=packs*v.paquete;
+ const cents=Math.round(v.precio*100)*packs;
+ if(![points,needed,packs,bought,cents].every(Number.isSafeInteger))throw new Error('Los valores son demasiado grandes. Usa cantidades más pequeñas.');
+ if(points<1)throw new Error('Con estas distancias no cabe un punto de siembra en el área indicada. Revisa los datos.');
+ return {points,needed,packs,bought,left:bought-needed,cost:cents/100};
+}
+form.addEventListener('submit',event=>{
+ event.preventDefault();clearResult();const v={};
+ for(const id of ids){const input=document.getElementById(id);const value=input.value.trim();const n=Number(value);let message='';
+ if(value===''||!Number.isFinite(n))message='Completa todos los campos con números válidos.';
+ else if(id==='precio'?n<0:n<=0)message='El área, las distancias y las cantidades deben ser mayores que cero. El precio puede ser cero.';
+ else if(['semillas','paquete'].includes(id)&&!Number.isSafeInteger(n))message='Las semillas por punto y por paquete deben ser números enteros positivos.';
+ else if(id==='precio'&&Math.abs(n*100-Math.round(n*100))>0.000001)message='Escribe el precio con un máximo de dos decimales.';
+ if(message){error.textContent=message;error.hidden=false;input.focus();return;}v[id]=n;
+ }
+ try{const r=calculate(v);for(const [id,key] of Object.entries({packs:'packs',points:'points',needed:'needed',bought:'bought',left:'left'}))document.getElementById(id).textContent=number.format(r[key]);document.getElementById('cost').textContent='Costo total: '+money.format(r.cost);result.hidden=false;empty.hidden=true;}
+ catch(e){error.textContent=e.message;error.hidden=false;}
+});
+form.addEventListener('input',clearResult);
+form.addEventListener('reset',clearResult);
+document.getElementById('example').addEventListener('click',()=>{const values=[100,100,50,2,150,3];ids.forEach((id,i)=>document.getElementById(id).value=values[i]);clearResult();form.requestSubmit();});
+</script>
+</body>
+</html>
