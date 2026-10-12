@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>Inventario Médico</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mut:#64748b;--pri:#0f766e;--pri2:#0d5f59;--bd:#e2e8f0;--bad:#b91c1c;--warn:#b45309;--ok:#15803d}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1419;--card:#18212a;--tx:#e6edf3;--mut:#93a4b5;--pri:#14b8a6;--pri2:#0f9d8e;--bd:#2a3744;--bad:#f87171;--warn:#fbbf24;--ok:#4ade80}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:84px}
+header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}
+header small{opacity:.85}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:10px 4px;font-size:12px;cursor:pointer}
+nav button span{display:block;font-size:22px}
+nav button.on{color:var(--pri);font-weight:600}
+button.btn{background:var(--pri);color:#fff;border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+button.btn:active{background:var(--pri2)}
+button.btn.sec{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+button.btn.bad{background:var(--bad)}
+button.btn.sm{width:auto;padding:8px 12px;font-size:14px}
+.big{font-size:20px;padding:22px}
+input,select{width:100%;padding:12px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+.item:last-child{border:0}
+.item img,.ph{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--bd);flex:none}
+.item .info{flex:1;min-width:0}
+.item .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mut{color:var(--mut);font-size:13px}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--bd)}
+.pill.low{background:#fef3c7;color:#92400e}.pill.zero{background:#fee2e2;color:#991b1b}.pill.ok{background:#dcfce7;color:#166534}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center}
+.stats b{display:block;font-size:18px}
+.preview{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#000;margin-bottom:10px}
+.qty{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0}
+.qty button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--pri);background:none;color:var(--pri);font-size:24px}
+.qty b{font-size:24px;min-width:40px;text-align:center}
+.match{border:2px solid var(--pri)}
+.hide{display:none!important}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111c;color:#fff;padding:10px 16px;border-radius:99px;z-index:20;max-width:90%;text-align:center;backdrop-filter:blur(6px)}
+dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,460px);background:var(--card);color:var(--tx)}
+dialog::backdrop{background:#0008}
+h2{font-size:17px;margin:4px 0 12px}
+</style>
+</head>
+<body>
+<header><h1>🩺 Inventario Médico</h1><small id="sub">Cargando…</small></header>
+<main>
+  <!-- VENDER -->
+  <section id="v-sell">
+    <button class="btn big" id="sellShot">📷 Foto del producto vendido</button>
+    <div id="sellResult" class="hide" style="margin-top:12px"></div>
+    <div class="card" style="margin-top:12px">
+      <label>¿Sin foto? Busca por nombre</label>
+      <input id="sellSearch" placeholder="Buscar producto…" autocomplete="off">
+      <div id="sellList"></div>
+    </div>
+  </section>
+
+  <!-- INVENTARIO -->
+  <section id="v-inv" class="hide">
+    <div class="stats">
+      <div><b id="stProd">0</b><span class="mut">productos</span></div>
+      <div><b id="stUnits">0</b><span class="mut">unidades</span></div>
+      <div><b id="stVal">0</b><span class="mut">valor stock</span></div>
+    </div>
+    <input id="invSearch" placeholder="Buscar en inventario…">
+    <div class="card" id="invList"></div>
+  </section>
+
+  <!-- NUEVO -->
+  <section id="v-new" class="hide">
+    <div class="card">
+      <h2>Registrar producto</h2>
+      <img id="newPrev" class="preview hide" alt="">
+      <button class="btn sec" id="newShot">📷 Tomar foto del producto</button>
+      <div id="barcodeNote" class="mut hide" style="margin-top:6px"></div>
+      <div style="height:12px"></div>
+      <label>Nombre</label><input id="newName" placeholder="Ej. Guantes de nitrilo M (caja 100)">
+      <div class="row">
+        <div><label>Precio de venta</label><input id="newPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div>
+        <div><label>Cantidad que tengo</label><input id="newStock" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+      </div>
+      <button class="btn" id="newSave">Guardar producto</button>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section id="v-hist" class="hide">
+    <div class="stats">
+      <div><b id="hToday">0</b><span class="mut">vendido hoy</span></div>
+      <div><b id="hMonth">0</b><span class="mut">este mes</span></div>
+      <div><b id="hCount">0</b><span class="mut">ventas</span></div>
+    </div>
+    <div class="card" id="histList"></div>
+    <div class="card">
+      <h2>Datos</h2>
+      <div class="row" style="margin-bottom:10px"><button class="btn sec sm" id="expInv">CSV inventario</button><button class="btn sec sm" id="expSales">CSV ventas</button></div>
+      <div class="row"><button class="btn sec sm" id="expJson">Respaldo (.json)</button><button class="btn sec sm" id="impJson">Restaurar</button></div>
+      <label style="display:block;margin-top:12px">Símbolo de moneda</label>
+      <input id="cur" maxlength="4" style="width:100px">
+      <p class="mut" id="mlStatus"></p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="sell" class="on"><span>💰</span>Vender</button>
+  <button data-v="inv"><span>📦</span>Inventario</button>
+  <button data-v="new"><span>➕</span>Nuevo</button>
+  <button data-v="hist"><span>🧾</span>Ventas</button>
+</nav>
+
+<input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="jsonIn" accept="application/json" class="hide">
+
+<dialog id="dlg"></dialog>
+<div id="toast" class="hide"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
