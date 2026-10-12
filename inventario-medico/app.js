@@ -104,6 +104,26 @@ function rank(fp, barcode) {
   return out.sort((a, b) => b.score - a.score);
 }
 
+
+/* ---------- Diálogo de confirmación propio (los visores embebidos bloquean el confirm nativo) ---------- */
+const VOID_PASS = '96311';
+function ask(msg, needPass) {
+  return new Promise(res => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<h2>${esc(msg)}</h2>${needPass ? '<label>Contraseña</label><input id="askPw" type="password" inputmode="numeric" autocomplete="off"><div class="mut" id="askErr" style="color:var(--bad);min-height:1.2em"></div>' : ''}
+      <div class="row"><button class="btn" id="askOk">${needPass ? 'Anular venta' : 'Aceptar'}</button><button class="btn sec" id="askNo">Cancelar</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    const end = v => { d.close(); d.remove(); res(v); };
+    $('askNo').onclick = () => end(false);
+    d.addEventListener('cancel', () => end(false));
+    $('askOk').onclick = () => {
+      if (needPass && $('askPw').value !== VOID_PASS) { $('askErr').textContent = 'Contraseña incorrecta'; $('askPw').value = ''; return; }
+      end(true);
+    };
+    if (needPass) $('askPw').focus();
+  });
+}
+
 /* ---------- UI general ---------- */
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hide'), 2600); }
 function show(v) {
@@ -168,7 +188,7 @@ function renderSell() {
   $('sellCancel').onclick = () => { sellState = null; renderSell(); };
 }
 async function confirmSale(p, qty) {
-  if (p.stock < qty && !confirm(`Solo tienes ${p.stock} en inventario. ¿Vender ${qty} de todos modos? (el stock quedará en 0)`)) return;
+  if (p.stock < qty && !(await ask(`Solo tienes ${p.stock} en inventario. ¿Vender ${qty} de todos modos? (el stock quedará en 0)`))) return;
   p.stock = Math.max(0, p.stock - qty);
   // si la foto de venta es nueva y reconocida con seguridad, ayuda a mejorar el reconocimiento futuro
   const ph = sellState.photo;
@@ -232,7 +252,7 @@ function editProduct(id) {
     if (!name || !(price >= 0) || !(stock >= 0)) return toast('Revisa los datos');
     Object.assign(p, {name, price, stock}); await put('products', p); d.close(); toast('Actualizado'); await reload(); render();
   };
-  $('eDel').onclick = async () => { if (confirm('¿Eliminar "' + p.name + '"? Las ventas pasadas se conservan.')) { await del('products', id); d.close(); await reload(); render(); } };
+  $('eDel').onclick = async () => { if (await ask('¿Eliminar "' + p.name + '"? Las ventas pasadas se conservan.')) { await del('products', id); d.close(); await reload(); render(); } };
 }
 
 /* ---------- Historial ---------- */
@@ -242,7 +262,7 @@ function renderHist() {
   $('hToday').textContent = money(sum(d0)); $('hMonth').textContent = money(sum(m0)); $('hCount').textContent = sales.length;
   $('histList').innerHTML = sales.length ? sales.slice(0, 100).map(s => `<div class="item"><div class="info"><div class="name">${s.qty} × ${esc(s.name)}</div><div class="mut">${new Date(s.date).toLocaleString('es')}</div></div><b>${money(s.price * s.qty)}</b><button class="btn sec sm" data-undo="${s.id}">Anular</button></div>`).join('') : '<p class="mut">Todavía no hay ventas.</p>';
   $('histList').querySelectorAll('[data-undo]').forEach(b => b.onclick = async () => {
-    const s = sales.find(x => x.id === b.dataset.undo); if (!confirm('¿Anular esta venta y devolver las unidades al inventario?')) return;
+    const s = sales.find(x => x.id === b.dataset.undo); if (!(await ask('Anular esta venta y devolver las unidades al inventario', true))) return;
     const p = products.find(x => x.id === s.productId); if (p) { p.stock += s.qty; await put('products', p); }
     await del('sales', s.id); toast('Venta anulada'); await reload(); render();
   });
@@ -264,7 +284,7 @@ $('jsonIn').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.products) || !Array.isArray(data.sales)) throw 0;
-    if (!confirm('Esto reemplazará los datos actuales. ¿Continuar?')) return;
+    if (!(await ask('Esto reemplazará los datos actuales. ¿Continuar?'))) return;
     for (const p of products) await del('products', p.id);
     for (const s of sales) await del('sales', s.id);
     for (const p of data.products) await put('products', p);
