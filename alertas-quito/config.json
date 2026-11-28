@@ -1,0 +1,7 @@
+{
+  "port": 3000,
+  "pollSeconds": 60,
+  "sources": [
+    { "type": "demo", "name": "Demo (datos de prueba)" }
+  ]
+}

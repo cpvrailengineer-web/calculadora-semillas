@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alertas Propiedades Quito</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+header{padding:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#1e293b}
+h1{font-size:1.1rem;margin:0} button,input,select{padding:8px 12px;border-radius:8px;border:0;font:inherit}
+button{background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer}
+.filters{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap} main{padding:0 16px 24px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.card{background:#1e293b;border-radius:12px;padding:14px}.card.new{outline:2px solid #38bdf8}
+.price{font-size:1.3rem;font-weight:700;color:#38bdf8}.muted{color:#94a3b8;font-size:.85rem}
+.seller{margin-top:10px;padding-top:10px;border-top:1px solid #334155;font-size:.9rem} a{color:#7dd3fc}
+</style></head><body>
+<header><h1>🏠 Propiedades en venta · Quito</h1><button id="enable">Activar notificaciones</button></header>
+<div class="filters">
+ <select id="tipo"><option value="">Todos los tipos</option><option>Casa</option><option>Departamento</option><option>Terreno</option><option>Suite</option></select>
+ <input id="max" type="number" placeholder="Precio máx. USD">
+ <input id="sector" placeholder="Sector (ej. Cumbayá)">
+</div>
+<main id="list"></main>
+<script>
+let all = []; const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const safeUrl = u => /^https?:\/\//.test(u) ? u : '#';
+function match(l){ const t=$('tipo').value,m=+$('max').value,s=$('sector').value.toLowerCase();
+  return (!t||l.tipo===t)&&(!m||l.precio<=m)&&(!s||(l.sector||'').toLowerCase().includes(s)); }
+function render(newId){ $('list').innerHTML = all.filter(match).map(l=>{const v=l.vendedor||{};return `
+ <div class="card ${l.id===newId?'new':''}"><div class="price">${l.precio?'$'+l.precio.toLocaleString('es-EC'):'Precio a consultar'}</div>
+ <strong>${esc(l.titulo)}</strong><div class="muted">${esc(l.sector)} · ${esc(l.area||'?')} m² · ${esc(l.fuente)}<br>${new Date(l.fecha).toLocaleString('es-EC')}</div>
+ <div class="seller"><b>Vendedor:</b> ${esc(v.nombre)||'—'} ${v.tipo?`(${esc(v.tipo)})`:''}<br>
+ ${v.telefono?`📞 <a href="tel:${esc(v.telefono)}">${esc(v.telefono)}</a><br>`:''}${v.email?`✉️ <a href="mailto:${esc(v.email)}">${esc(v.email)}</a><br>`:''}
+ <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">Ver anuncio</a></div></div>`}).join('') || '<p class="muted">Sin resultados.</p>'; }
+['tipo','max','sector'].forEach(i=>$(i).oninput=()=>render());
+async function notify(l){ if(Notification.permission!=='granted'||!match(l))return;
+  const v=l.vendedor||{}; const reg=await navigator.serviceWorker.ready;
+  reg.showNotification('Nueva propiedad: '+l.titulo,{body:`$${(l.precio||0).toLocaleString('es-EC')} · ${l.sector}\nVendedor: ${v.nombre||'—'} ${v.telefono||''}`,icon:'icon.svg',data:safeUrl(l.url),tag:l.id}); }
+$('enable').onclick=async()=>{ const p=await Notification.requestPermission(); $('enable').textContent=p==='granted'?'Notificaciones activas ✓':'Permiso denegado'; };
+if(Notification.permission==='granted')$('enable').textContent='Notificaciones activas ✓';
+(async()=>{ if('serviceWorker' in navigator) await navigator.serviceWorker.register('sw.js');
+  all = await (await fetch('/api/listings')).json(); render();
+  const es=new EventSource('/api/stream'); es.onmessage=e=>{const l=JSON.parse(e.data); all.unshift(l); render(l.id); notify(l);}; })();
+</script></body></html>
